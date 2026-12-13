@@ -6,12 +6,12 @@
 // This is not a secret: it identifies the project to the browser.
 // Access is enforced by firestore.rules.
 const firebaseConfig = {
-  apiKey: '',            // TODO: fill in from Firebase Console
+  apiKey: 'AIzaSyD9h_e7kpyo6UBYvcK5Nek_JayRTdiVMb4',
   authDomain: 'card-game-war-4cd15.firebaseapp.com',
   projectId: 'card-game-war-4cd15',
   storageBucket: 'card-game-war-4cd15.firebasestorage.app',
-  messagingSenderId: '', // TODO
-  appId: '',             // TODO
+  messagingSenderId: '124549740670',
+  appId: '1:124549740670:web:e43d24aa749683c955802f',
 };
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1';
