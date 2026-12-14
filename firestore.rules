@@ -9,21 +9,22 @@ service cloud.firestore {
       allow read: if true;
 
       // Only a signed-in (anonymous) user may add their own result,
-      // with a valid nickname and a score in the possible range.
+      // with a valid nickname and a score that matches distance + 10 × coins.
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['uid', 'nickname', 'score', 'cardsWon', 'won', 'createdAt'])
-        && request.resource.data.keys().hasAll(['uid', 'nickname', 'score', 'cardsWon', 'won', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'nickname', 'score', 'distance', 'coins', 'createdAt'])
+        && request.resource.data.keys().hasAll(['uid', 'nickname', 'score', 'distance', 'coins', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.nickname is string
         && request.resource.data.nickname.size() >= 2
         && request.resource.data.nickname.size() <= 16
+        && request.resource.data.distance is int
+        && request.resource.data.distance >= 0
+        && request.resource.data.coins is int
+        && request.resource.data.coins >= 0
+        && request.resource.data.coins <= request.resource.data.distance
         && request.resource.data.score is int
-        && request.resource.data.score >= 0
-        && request.resource.data.score <= 1500
-        && request.resource.data.cardsWon is int
-        && request.resource.data.cardsWon >= 0
-        && request.resource.data.cardsWon <= 52
-        && request.resource.data.won is bool
+        && request.resource.data.score == request.resource.data.distance + request.resource.data.coins * 10
+        && request.resource.data.score <= 100000
         && request.resource.data.createdAt == request.time;
 
       // Results can never be changed or deleted.
