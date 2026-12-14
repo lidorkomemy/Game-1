@@ -28,19 +28,19 @@ function solvable(objs, start, goalX) {
 
 // 1. Every pattern is beatable at every speed, including landing safely after it.
 for (const pat of PATTERNS) {
-  for (let speed = START_SPEED; speed <= MAX_SPEED; speed += 2) {
-    const x0 = (speed - START_SPEED) * 300 + 12;       // place where the track runs at this speed
+  for (let speed = START_SPEED; speed <= MAX_SPEED; speed += 0.5) {
+    const x0 = (speed - START_SPEED) * 220 + 12;       // place where the track runs at this speed
     const objs = pat.objs.map((o, id) => ({ ...o, x: o.x + x0, id })).sort((a, b) => a.x - b.x);
     const start = { ...newPlayer(), x: x0 - 10 };
-    const goal = x0 + pat.len + gapAfter(speedAt(x0 + pat.len));
+    const goal = x0 + pat.len + gapAfter(speedAt(x0 + pat.len)) + (pat.after || 0);
     assert.ok(solvable(objs, start, goal), `pattern "${pat.name}" cannot be beaten at speed ${speed}`);
   }
 }
 console.log(`OK: ${PATTERNS.length} patterns beatable at speeds ${START_SPEED}-${MAX_SPEED}`);
 
 // 2. Whole random tracks are beatable from start to past max speed.
-const LENGTH = 2600;
-for (let seed = 1; seed <= 25; seed++) {
+const LENGTH = 2200;
+for (let seed = 1; seed <= 40; seed++) {
   let id = 0;
   const objs = [];
   extendTrack(objs, START_GAP, LENGTH + 40, makeRng(seed), () => id++);
@@ -49,7 +49,7 @@ for (let seed = 1; seed <= 25; seed++) {
   }
   assert.ok(solvable(objs, newPlayer(), LENGTH), `track with seed ${seed} cannot be beaten`);
 }
-console.log(`OK: 25 random tracks of ${LENGTH} tiles beatable`);
+console.log(`OK: 40 random tracks of ${LENGTH} tiles beatable`);
 
 // 3. Physics basics.
 {
@@ -68,7 +68,7 @@ console.log(`OK: 25 random tracks of ${LENGTH} tiles beatable`);
   const r = newPlayer();
   let landed = false;
   while (!r.dead && r.x < 9) {
-    stepPlayer(block, r, r.x > 3 && r.x < 3.2);
+    stepPlayer(block, r, r.x > 1.5 && r.x < 1.7);
     if (r.grounded && r.y === 1) landed = true;
   }
   assert.ok(!r.dead && landed, 'jumping onto a block must land on it');

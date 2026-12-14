@@ -6,6 +6,7 @@ export const DT = 1 / 120;          // fixed physics step
 export const GRAVITY = 60;          // tiles/s²
 export const JUMP_VELOCITY = 16.5;  // jump height ≈ 2.27 tiles
 export const ORB_VELOCITY = 15.5;
+export const PAD_VELOCITY = 21;    // pads launch ≈ 3.7 tiles high
 const MAX_FALL = 30;
 export const COIN_POINTS = 10;
 
@@ -85,7 +86,7 @@ export function stepPlayer(objs, p, held, dt = DT) {
       }
     } else if (o.t === 'spike') {
       // A narrow hitbox inside the drawn triangle.
-      if (overlap(p.x + 0.1, p.x + 0.9, p.y + 0.1, p.y + 0.9, o.x + 0.35, o.x + 0.65, o.y, o.y + 0.55)) {
+      if (overlap(p.x + 0.1, p.x + 0.9, p.y + 0.1, p.y + 0.9, o.x + 0.3, o.x + 0.7, o.y, o.y + 0.6)) {
         p.dead = true;
         return p;
       }
@@ -93,6 +94,11 @@ export function stepPlayer(objs, p, held, dt = DT) {
       if (held && o.id > p.lastOrb &&
           overlap(p.x, p.x + 1, p.y, p.y + 1, o.x - 0.1, o.x + 1.1, o.y - 0.1, o.y + 1.1)) {
         p.vy = ORB_VELOCITY; p.grounded = false; p.lastOrb = o.id;
+      }
+    } else if (o.t === 'pad') {
+      // Pads fire by themselves when the cube rolls over them.
+      if (p.vy <= 0 && overlap(p.x + 0.1, p.x + 0.9, p.y, p.y + 1, o.x + 0.1, o.x + 0.9, o.y, o.y + 0.3)) {
+        p.vy = PAD_VELOCITY; p.grounded = false;
       }
     } else if (o.t === 'coin') {
       if (!o.taken && overlap(p.x, p.x + 1, p.y, p.y + 1, o.x + 0.15, o.x + 0.85, o.y + 0.15, o.y + 0.85)) {

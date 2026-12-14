@@ -11,6 +11,7 @@ export function createRenderer(canvas) {
   const view = { w: 0, h: 0, tile: 0, groundY: 0, dpr: 1 };
   const trail = [];
   let particles = [];
+  let shake = 0;
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -24,10 +25,11 @@ export function createRenderer(canvas) {
     view.groundY = Math.max(h / 2 + 2.5 * view.tile, Math.min(h * 0.68, h - 2 * view.tile));
   }
 
-  function reset() { trail.length = 0; particles = []; }
+  function reset() { trail.length = 0; particles = []; shake = 0; }
 
   function explode(game) {
     const p = game.player;
+    shake = 0.35;
     particles = Array.from({ length: 36 }, (_, i) => {
       const a = (i / 36) * Math.PI * 2 + Math.random() * 0.3;
       const v = 3 + Math.random() * 7;
@@ -44,6 +46,14 @@ export function createRenderer(canvas) {
     const dist = distanceOf(p);
     const hue = (190 + dist * 0.12) % 360;
     const t = game.time;
+
+    // Screen shake after a crash.
+    ctx.save();
+    if (shake > 0) {
+      const a = tile * 0.25 * (shake / 0.35);
+      ctx.translate((Math.random() - 0.5) * a, (Math.random() - 0.5) * a);
+      shake = Math.max(0, shake - dt);
+    }
 
     // Background: dark gradient whose colour drifts with distance.
     const bg = ctx.createLinearGradient(0, 0, 0, h);
@@ -81,6 +91,7 @@ export function createRenderer(canvas) {
       const y = sy(o.y + 1);
       if (o.t === 'block') drawBlock(x, y, tile, hue);
       else if (o.t === 'spike') drawSpike(x, sy(o.y), tile);
+      else if (o.t === 'pad') drawPad(x, sy(o.y), tile, t);
       else if (o.t === 'orb') drawOrb(x + tile / 2, y + tile / 2, tile, t, o.id <= p.lastOrb);
       else if (o.t === 'coin' && !o.taken) drawCoin(x + tile / 2, y + tile / 2, tile, t);
     }
@@ -110,6 +121,7 @@ export function createRenderer(canvas) {
         ctx.fillRect(sx(q.x) - s / 2, sy(q.y) - s / 2, s, s);
       }
     }
+    ctx.restore();
   }
 
   function glowLine(x1, y1, x2, y2, color, width) {
@@ -145,6 +157,28 @@ export function createRenderer(canvas) {
     ctx.lineTo(x + s * 0.92, baseY);
     ctx.closePath();
     ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPad(x, baseY, s, t) {
+    ctx.save();
+    ctx.fillStyle = '#ff4dd2';
+    ctx.shadowColor = '#ff4dd2';
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.ellipse(x + s / 2, baseY, s * 0.45, s * 0.22, 0, Math.PI, 0);
+    ctx.fill();
+    // Arrows rising above the pad.
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255, 77, 210, 0.85)';
+    ctx.lineWidth = 3;
+    const k = (t * 2) % 1;
+    for (let i = 0; i < 2; i++) {
+      const y = baseY - s * (0.3 + ((k + i * 0.5) % 1) * 0.6);
+      ctx.beginPath();
+      ctx.moveTo(x + s * 0.3, y + s * 0.12); ctx.lineTo(x + s / 2, y); ctx.lineTo(x + s * 0.7, y + s * 0.12);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 

@@ -28,6 +28,8 @@
             <span><b>בלוק</b> – אפשר לנחות ולרוץ עליו, אבל לא להתנגש בצד שלו</span></li>
           <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="#ffe14d" stroke-width="3"/></svg>
             <span><b>טבעת</b> – לחיצה בזמן שעוברים דרכה = קפיצה נוספת באוויר</span></li>
+          <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 18 A8 5 0 0 1 18 18 Z" fill="#ff4dd2"/><path d="M6 10 L10 6 L14 10" fill="none" stroke="#ff4dd2" stroke-width="2"/></svg>
+            <span><b>משטח קפיצה</b> – מעיף אוטומטית גבוה למעלה</span></li>
           <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="#ffc93c"/><circle cx="10" cy="10" r="3" fill="#b8860b"/></svg>
             <span><b>מטבע</b> – אוספים אותו בנגיעה</span></li>
         </ul>
@@ -36,7 +38,7 @@
           <li><span>כל מטר שעברת</span><b class="num">+1</b></li>
           <li><span>כל מטבע</span><b class="num">+10</b></li>
         </ul>
-        <p class="tip">⚡ המהירות עולה ככל שמתקדמים, ומכשולים חדשים מופיעים בדרך.</p>
+        <p class="tip">⚡ המהירות עולה ככל שמתקדמים, ומכשולים קשים יותר נפתחים כל 200 מטר. כמה רחוק תגיעו?</p>
       </div>
 
       <form id="start-form" novalidate>
@@ -58,8 +60,11 @@
       <div class="hud-item"><span>מטרים</span><b id="hud-distance" class="num">0</b></div>
       <div class="hud-item"><span>מטבעות</span><b id="hud-coins" class="num">0</b></div>
       <div class="hud-item"><span>שיא</span><b id="hud-best" class="num">0</b></div>
+      <div class="hud-item"><span>ניסיון</span><b id="hud-attempt" class="num">1</b></div>
+      <button type="button" id="mute-btn" class="round-btn" aria-label="השתקה">🔊</button>
       <button type="button" id="pause-btn" class="round-btn" aria-label="השהיה">⏸</button>
     </header>
+    <p id="milestone" class="milestone" aria-live="polite"></p>
     <p id="hint" class="play-hint">לחצו לקפיצה<span class="rotate-hint">📱 מומלץ לסובב את הטלפון לרוחב</span></p>
     <div id="pause-overlay" class="overlay" hidden>
       <div class="panel center small">

@@ -1,5 +1,6 @@
 // Wires the screens, the game loop, input and Firebase together.
-import { createGame, step, DT, distanceOf, scoreOf } from './game.js';
+import { createGame, step, DT, distanceOf, scoreOf, speedAt, PAD_VELOCITY } from './game.js';
+import * as audio from './audio.js';
 import { createRenderer } from './render.js';
 import * as ui from './ui.js';
 import * as fb from './firebase.js';
@@ -22,6 +23,10 @@ let acc = 0;
 let lastFrame = 0;
 let loopOn = false;
 let best = Number(localStorage.getItem(BEST_KEY)) || 0;
+let attempt = 0;         // runs in this visit
+let nextMilestone = 100;
+const muteBtn = document.getElementById('mute-btn');
+const milestoneEl = document.getElementById('milestone');
 
 function cleanNickname(raw) {
   return raw.replace(/\s+/g, ' ').trim();
@@ -40,6 +45,9 @@ function startGame() {
   game = createGame();
   renderer.reset();
   held = false; running = false; paused = false; deadAt = 0; acc = 0;
+  attempt++;
+  nextMilestone = 100;
+  document.getElementById('hud-attempt').textContent = attempt;
   ui.showPause(false);
   ui.showHint(true);
   ui.showScreen('game');
@@ -55,10 +63,19 @@ function frame(now) {
   if (running && !paused && !deadAt) {
     acc += dt;
     while (acc >= DT) {
+      const p = game.player;
+      const before = { grounded: p.grounded, coins: p.coins, lastOrb: p.lastOrb };
       step(game, held);
       acc -= DT;
-      if (game.player.dead) { onDeath(now); break; }
+      if (p.dead) { onDeath(now); break; }
+      // Sounds for what just happened in this step.
+      if (p.vy === PAD_VELOCITY) audio.sfx.pad();
+      else if (p.lastOrb !== before.lastOrb) audio.sfx.orb();
+      else if (before.grounded && !p.grounded && p.vy > 0) audio.sfx.jump();
+      if (p.coins > before.coins) audio.sfx.coin();
+      if (distanceOf(p) >= nextMilestone) { showMilestone(nextMilestone); nextMilestone += 100; }
     }
+    audio.setTempo(speedAt(game.player.x));
   }
   renderer.draw(game, paused ? 0 : dt);
   ui.renderHud(distanceOf(game.player), game.player.coins, Math.max(best, scoreOf(game.player)));
@@ -66,9 +83,19 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+function showMilestone(meters) {
+  milestoneEl.textContent = `${meters} מ׳!`;
+  milestoneEl.classList.remove('show');
+  void milestoneEl.offsetWidth; // restart the CSS animation
+  milestoneEl.classList.add('show');
+  audio.sfx.milestone();
+}
+
 function onDeath(now) {
   deadAt = now;
   held = false;
+  audio.stopBeat();
+  audio.sfx.death();
   renderer.explode(game);
   navigator.vibrate?.(80);
 }
@@ -76,7 +103,8 @@ function onDeath(now) {
 function press() {
   if (ui.currentScreen() !== 'game' || paused || deadAt) return;
   held = true;
-  if (!running) { running = true; ui.showHint(false); }
+  audio.unlock();
+  if (!running) { running = true; ui.showHint(false); audio.startBeat(); }
 }
 
 function release() { held = false; }
@@ -86,6 +114,7 @@ function setPaused(value) {
   paused = value;
   held = false;
   ui.showPause(paused);
+  if (paused) audio.stopBeat(); else if (running) audio.startBeat();
 }
 
 // ----- End of a run -----
@@ -140,6 +169,8 @@ addEventListener('keydown', (e) => {
     }
   } else if ((e.code === 'Escape' || e.code === 'KeyP') && screen === 'game') {
     setPaused(!paused);
+  } else if (e.code === 'KeyM') {
+    muteBtn.click();
   }
 });
 addEventListener('keyup', (e) => { if (JUMP_KEYS.has(e.code)) release(); });
@@ -158,7 +189,14 @@ addEventListener('resize', () => { if (ui.currentScreen() === 'game') renderer.r
 
 document.getElementById('pause-btn').addEventListener('click', () => setPaused(true));
 document.getElementById('resume-btn').addEventListener('click', () => setPaused(false));
-document.getElementById('quit-btn').addEventListener('click', () => { paused = false; ui.showPause(false); ui.showScreen('start'); });
+document.getElementById('quit-btn').addEventListener('click', () => { paused = false; audio.stopBeat(); ui.showPause(false); ui.showScreen('start'); });
+
+function showMute() {
+  muteBtn.textContent = audio.isMuted() ? '🔇' : '🔊';
+  muteBtn.setAttribute('aria-label', audio.isMuted() ? 'הפעלת צלילים' : 'השתקה');
+}
+muteBtn.addEventListener('click', () => { audio.unlock(); audio.setMuted(!audio.isMuted()); showMute(); });
+showMute();
 
 // ----- Screens -----
 const input = document.getElementById('nickname');
