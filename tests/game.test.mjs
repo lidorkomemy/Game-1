@@ -94,6 +94,7 @@ for (let seed = 1; seed <= 200; seed++) {
   const score = scoreOf(p);
   assert.ok(Number.isInteger(score) && score >= 0 && score <= 100000, `bad score ${score}`);
   assert.equal(score, distanceOf(p) + p.coins * COIN_POINTS);
+  assert.ok(p.coins <= distanceOf(p), 'rules require coins <= distance');
   assert.ok(game.world.objs.length < 2000, 'old objects must be dropped');
 }
 console.log('OK: 200 random games, scores valid');

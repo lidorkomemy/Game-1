@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#14532d">
-  <meta name="description" content="מלחמה – משחק קלפים נגד המחשב עם לוח מובילים">
-  <title>מלחמה – משחק קלפים</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚔️</text></svg>">
+  <meta name="theme-color" content="#0a0a1f">
+  <meta name="description" content="ניאון ראן – משחק קפיצות אינסופי עם לוח מובילים">
+  <title>ניאון ראן</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='15' y='15' width='70' height='70' rx='6' fill='%230f3d24' stroke='%234dff91' stroke-width='10'/></svg>">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -14,25 +14,29 @@
   <!-- Start screen: instructions + nickname -->
   <section id="screen-start" class="screen active" aria-labelledby="title">
     <div class="panel">
-      <h1 id="title" class="logo">⚔️ מלחמה</h1>
-      <p class="tagline">משחק הקלפים הקלאסי – עם קצת אסטרטגיה</p>
+      <h1 id="title" class="logo">ניאון <span>ראן</span></h1>
+      <p class="tagline">קופצים, מתחמקים, וממשיכים כמה שיותר רחוק</p>
 
       <div class="rules">
         <h2>איך משחקים?</h2>
-        <ol>
-          <li>יש לך <b>3 קלפים ביד</b>. בכל סיבוב בוחרים קלף אחד ולוחצים עליו.</li>
-          <li>המחשב שולף קלף אקראי. <b>הקלף הגבוה לוקח</b> את שניהם (A הכי גבוה, 2 הכי נמוך).</li>
-          <li><b>תיקו = מלחמה!</b> כל צד מניח 3 קלפים סגורים ועוד אחד פתוח. הגבוה לוקח הכול.</li>
-          <li>המשחק נגמר כשהקלפים נגמרים – עד 26 סיבובים.</li>
-        </ol>
+        <p class="controls">הקוביה רצה לבד. כדי לקפוץ: <b>נגיעה במסך</b>, <b>לחיצת עכבר</b>, <kbd>רווח</kbd> או <kbd>↑</kbd>.<br>
+          מחזיקים לחוץ? הקוביה תקפוץ שוב בכל נחיתה.</p>
+        <ul class="legend">
+          <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 18 L10 3 L18 18 Z" fill="#3a0a22" stroke="#ff3d8b" stroke-width="2"/></svg>
+            <span><b>קוץ</b> – נגיעה בו = פסילה</span></li>
+          <li><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="16" height="16" fill="#0e2a3a" stroke="#4dd8ff" stroke-width="2"/></svg>
+            <span><b>בלוק</b> – אפשר לנחות ולרוץ עליו, אבל לא להתנגש בצד שלו</span></li>
+          <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="#ffe14d" stroke-width="3"/></svg>
+            <span><b>טבעת</b> – לחיצה בזמן שעוברים דרכה = קפיצה נוספת באוויר</span></li>
+          <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="#ffc93c"/><circle cx="10" cy="10" r="3" fill="#b8860b"/></svg>
+            <span><b>מטבע</b> – אוספים אותו בנגיעה</span></li>
+        </ul>
         <h2>ניקוד</h2>
         <ul class="points">
-          <li><span>כל קלף שזכית בו</span><b>10+</b></li>
-          <li><span>ניצחון במלחמה</span><b>25+</b></li>
-          <li><span>רצף – מהניצחון השלישי ברצף</span><b>5+</b></li>
-          <li><span>ניצחון במשחק</span><b>50+</b></li>
+          <li><span>כל מטר שעברת</span><b class="num">+1</b></li>
+          <li><span>כל מטבע</span><b class="num">+10</b></li>
         </ul>
-        <p class="tip">💡 טיפ: לא תמיד כדאי לבזבז את הקלף הכי חזק…</p>
+        <p class="tip">⚡ המהירות עולה ככל שמתקדמים, ומכשולים חדשים מופיעים בדרך.</p>
       </div>
 
       <form id="start-form" novalidate>
@@ -47,48 +51,43 @@
     </div>
   </section>
 
-  <!-- Game screen -->
+  <!-- Game screen: full-screen canvas + HUD -->
   <section id="screen-game" class="screen" aria-label="משחק">
+    <canvas id="game-canvas" aria-label="מסך המשחק. לוחצים כדי לקפוץ"></canvas>
     <header class="hud">
-      <div class="hud-item"><span>ניקוד</span><b id="hud-score">0</b></div>
-      <div class="hud-item"><span>סיבוב</span><b id="hud-round">0</b></div>
-      <div class="hud-item"><span>רצף</span><b id="hud-streak">0</b></div>
+      <div class="hud-item"><span>מטרים</span><b id="hud-distance" class="num">0</b></div>
+      <div class="hud-item"><span>מטבעות</span><b id="hud-coins" class="num">0</b></div>
+      <div class="hud-item"><span>שיא</span><b id="hud-best" class="num">0</b></div>
+      <button type="button" id="pause-btn" class="round-btn" aria-label="השהיה">⏸</button>
     </header>
-
-    <div class="side cpu-side">
-      <div class="side-label">🤖 המחשב · <span id="cpu-left">26</span> קלפים · זכה ב-<span id="cpu-won">0</span></div>
-      <div id="cpu-hand" class="hand"></div>
-    </div>
-
-    <div class="battle" aria-live="polite">
-      <div class="slot-wrap"><div class="slot" id="slot-cpu"></div><span class="slot-label">המחשב</span></div>
-      <div id="battle-msg" class="battle-msg">בחר קלף</div>
-      <div class="slot-wrap"><div class="slot" id="slot-player"></div><span class="slot-label">את/ה</span></div>
-      <div id="war-banner" class="war-banner" hidden>⚔️ מלחמה! ⚔️</div>
-      <div id="points-pop" class="points-pop"></div>
-    </div>
-
-    <div class="side player-side">
-      <div id="player-hand" class="hand"></div>
-      <div class="side-label">🙂 <span id="player-name"></span> · <span id="player-left">26</span> קלפים · זכית ב-<span id="player-won">0</span></div>
+    <p id="hint" class="play-hint">לחצו לקפיצה<span class="rotate-hint">📱 מומלץ לסובב את הטלפון לרוחב</span></p>
+    <div id="pause-overlay" class="overlay" hidden>
+      <div class="panel center small">
+        <h2>המשחק מושהה</h2>
+        <div class="actions">
+          <button type="button" class="btn primary" id="resume-btn">ממשיכים</button>
+          <button type="button" class="btn" id="quit-btn">יציאה</button>
+        </div>
+      </div>
     </div>
   </section>
 
-  <!-- End screen -->
+  <!-- Game over -->
   <section id="screen-end" class="screen" aria-labelledby="end-title">
     <div class="panel center">
-      <h1 id="end-title" class="end-title"></h1>
-      <p class="final-score"><span id="end-score">0</span><small>נקודות</small></p>
+      <h1 id="end-title" class="end-title">💥 פסילה!</h1>
+      <p class="final-score"><span id="end-score" class="num">0</span><small>נקודות</small></p>
       <ul class="stats">
-        <li>קלפים שזכית בהם: <bdi dir="ltr"><b id="end-cards">0</b> / 52</bdi></li>
-        <li>מלחמות שניצחת: <b id="end-wars">0</b></li>
-        <li>הרצף הארוך ביותר: <b id="end-streak">0</b></li>
+        <li>מרחק: <b id="end-distance" class="num">0</b> מטר</li>
+        <li>מטבעות: <b id="end-coins" class="num">0</b></li>
+        <li>השיא שלך: <b id="end-best" class="num">0</b> <span id="end-new-best" class="new-best" hidden>🎉 שיא חדש!</span></li>
       </ul>
       <p id="save-status" class="save-status">שומר תוצאה…</p>
       <div class="actions">
-        <button type="button" class="btn primary" id="play-again">שחק שוב</button>
+        <button type="button" class="btn primary" id="play-again">שוב! <small class="key-hint">(רווח)</small></button>
         <button type="button" class="btn" data-goto="leaderboard">🏆 לוח המובילים</button>
       </div>
+      <button type="button" class="btn link" data-goto="start">מסך הפתיחה</button>
     </div>
   </section>
 

@@ -49,14 +49,14 @@ export async function signIn() {
 }
 
 /** Saves one finished game. Only the nickname is stored – no personal data. */
-export async function saveScore({ nickname, score, cardsWon, won }) {
+export async function saveScore({ nickname, score, distance, coins }) {
   const { auth, db, fs } = await init();
   await fs.addDoc(fs.collection(db, 'scores'), {
     uid: auth.currentUser.uid,
     nickname,
     score,
-    cardsWon,
-    won,
+    distance,
+    coins,
     createdAt: fs.serverTimestamp(),
   });
 }
@@ -72,6 +72,8 @@ export async function getTopScores(count = 10) {
     return {
       nickname: s.nickname,
       score: s.score,
+      distance: s.distance,
+      coins: s.coins,
       date: s.createdAt?.toDate?.() ?? null,
       mine: s.uid === myUid,
     };
