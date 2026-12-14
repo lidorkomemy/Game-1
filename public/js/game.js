@@ -1,156 +1,130 @@
-// Pure game logic for "War" with a 3-card hand. No DOM, no Firebase:
-// runs both in the browser and in Node (see tests/game.test.mjs).
+// "Neon Run" game logic: physics, collisions and scoring. Pure: no DOM, no Firebase.
+// Runs the same in the browser and in Node (tests). Units are tiles and seconds.
+import { makeRng, speedAt, extendTrack, START_GAP } from './track.js';
 
-export const HAND_SIZE = 3;
-export const WAR_FACE_DOWN = 3;
+export const DT = 1 / 120;          // fixed physics step
+export const GRAVITY = 60;          // tiles/s²
+export const JUMP_VELOCITY = 16.5;  // jump height ≈ 2.27 tiles
+export const ORB_VELOCITY = 15.5;
+const MAX_FALL = 30;
+export const COIN_POINTS = 10;
 
-export const POINTS = {
-  perCard: 10,     // every card the player wins
-  warWin: 25,      // winning a war (a round that started with a tie)
-  streakBonus: 5,  // each win from the 3rd consecutive win on
-  streakFrom: 3,
-  gameWin: 50,     // finishing with more cards than the computer
-};
+const AHEAD = 60;   // generate this many tiles ahead of the player
+const BEHIND = 8;   // drop objects this far behind the player
 
-const SUITS = ['♠', '♥', '♦', '♣'];
-const RANK_LABELS = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
-
-export function rankLabel(rank) {
-  return RANK_LABELS[rank] ?? String(rank);
+/** A fresh player at the start of the track. */
+export function newPlayer() {
+  return { x: 0, y: 0, vy: 0, grounded: true, rot: 0, dead: false, lastOrb: -1, coins: 0 };
 }
 
-export function createDeck() {
-  const deck = [];
-  for (const suit of SUITS) {
-    for (let rank = 2; rank <= 14; rank++) deck.push({ rank, suit });
+/** Creates a whole game: a seeded endless track plus the player. */
+export function createGame(seed = (Math.random() * 2 ** 32) >>> 0) {
+  let id = 0;
+  const world = { objs: [], genX: START_GAP, rng: makeRng(seed), nextId: () => id++ };
+  const game = { seed, world, player: newPlayer(), time: 0 };
+  ensureTrack(game);
+  return game;
+}
+
+function ensureTrack(game) {
+  const { world, player } = game;
+  if (world.genX < player.x + AHEAD) {
+    world.genX = extendTrack(world.objs, world.genX, player.x + AHEAD * 2, world.rng, world.nextId);
   }
-  return deck;
+  // Forget objects far behind (objs is sorted by x within each pattern; patterns are appended in order).
+  let drop = 0;
+  while (drop < world.objs.length && world.objs[drop].x < player.x - BEHIND) drop++;
+  if (drop > 64) world.objs.splice(0, drop);
 }
 
-export function shuffle(cards, rng = Math.random) {
-  const a = cards.slice();
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
+/** First index whose object could touch x (objects are appended in increasing pattern order). */
+function firstNear(objs, x) {
+  let lo = 0, hi = objs.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (objs[mid].x < x - 12) lo = mid + 1; else hi = mid;
   }
-  return a;
+  return lo;
 }
 
-function newSide(cards) {
-  const side = { deck: cards, hand: [], won: 0 };
-  refill(side);
-  return side;
-}
-
-function refill(side) {
-  while (side.hand.length < HAND_SIZE && side.deck.length > 0) {
-    side.hand.push(side.deck.shift());
-  }
-}
-
-export function cardsLeft(side) {
-  return side.deck.length + side.hand.length;
-}
-
-// Takes the next card for a war: from the deck first, then from the hand.
-function takeForWar(side) {
-  if (side.deck.length > 0) return side.deck.shift();
-  if (side.hand.length > 0) return side.hand.shift();
-  return null;
-}
-
-export function newGame(rng = Math.random) {
-  const deck = shuffle(createDeck(), rng);
-  return {
-    player: newSide(deck.slice(0, 26)),
-    cpu: newSide(deck.slice(26)),
-    round: 0,
-    score: 0,
-    streak: 0,
-    bestStreak: 0,
-    warsWon: 0,
-    over: false,
-    result: null, // 'win' | 'lose' | 'draw' when over
-  };
-}
+const overlap = (ax0, ax1, ay0, ay1, bx0, bx1, by0, by1) => ax0 < bx1 && ax1 > bx0 && ay0 < by1 && ay1 > by0;
 
 /**
- * Plays one round: the player plays hand[index], the computer plays a random
- * card from its hand. Mutates `state` and returns a description of the round
- * for the UI.
+ * Advances one fixed step. `held` = jump button is down.
+ * Mutates `p` (player) and coin objects; returns p. Safe to call on a cloned player.
  */
-export function playCard(state, index, rng = Math.random) {
-  if (state.over) throw new Error('Game is over');
-  const { player, cpu } = state;
-  if (!Number.isInteger(index) || index < 0 || index >= player.hand.length) {
-    throw new Error('Invalid card index');
-  }
+export function stepPlayer(objs, p, held, dt = DT) {
+  if (p.dead) return p;
+  const speed = speedAt(p.x);
+  const prevY = p.y;
 
-  const playerCard = player.hand.splice(index, 1)[0];
-  const cpuCard = cpu.hand.splice(Math.floor(rng() * cpu.hand.length), 1)[0];
-  const pot = [playerCard, cpuCard];
-  const wars = [];
+  // Jump from the ground (holding the button keeps jumping on every landing).
+  if (held && p.grounded) { p.vy = JUMP_VELOCITY; p.grounded = false; }
 
-  let pUp = playerCard;
-  let cUp = cpuCard;
-  let winner = null;
+  p.vy = Math.max(-MAX_FALL, p.vy - GRAVITY * dt);
+  p.y += p.vy * dt;
+  p.x += speed * dt;
+  p.grounded = false;
 
-  while (pUp.rank === cUp.rank) {
-    // War: up to 3 face-down cards and one face-up card per side.
-    const war = { playerCards: [], cpuCards: [] };
-    for (let i = 0; i < WAR_FACE_DOWN + 1; i++) {
-      const p = takeForWar(player);
-      const c = takeForWar(cpu);
-      if (p) war.playerCards.push(p);
-      if (c) war.cpuCards.push(c);
-    }
-    wars.push(war);
-    pot.push(...war.playerCards, ...war.cpuCards);
+  // Ground.
+  if (p.y <= 0) { p.y = 0; p.vy = 0; p.grounded = true; }
 
-    const pLast = war.playerCards.at(-1);
-    const cLast = war.cpuCards.at(-1);
-    if (!pLast && !cLast) { winner = 'split'; break; }
-    if (!pLast) { winner = 'cpu'; break; }
-    if (!cLast) { winner = 'player'; break; }
-    pUp = pLast;
-    cUp = cLast;
-  }
-  if (!winner) winner = pUp.rank > cUp.rank ? 'player' : 'cpu';
-
-  // Hand out the pot.
-  let playerGain = 0;
-  if (winner === 'player') playerGain = pot.length;
-  else if (winner === 'split') playerGain = Math.floor(pot.length / 2);
-  player.won += playerGain;
-  cpu.won += pot.length - playerGain;
-
-  // Score.
-  const points = { cards: playerGain * POINTS.perCard, war: 0, streak: 0, game: 0 };
-  if (winner === 'player') {
-    state.streak += 1;
-    state.bestStreak = Math.max(state.bestStreak, state.streak);
-    if (wars.length > 0) { points.war = POINTS.warWin; state.warsWon += 1; }
-    if (state.streak >= POINTS.streakFrom) points.streak = POINTS.streakBonus;
-  } else {
-    state.streak = 0;
-  }
-
-  state.round += 1;
-  refill(player);
-  refill(cpu);
-
-  if (cardsLeft(player) === 0 || cardsLeft(cpu) === 0) {
-    state.over = true;
-    if (player.won > cpu.won) {
-      state.result = 'win';
-      points.game = POINTS.gameWin;
-    } else {
-      state.result = player.won < cpu.won ? 'lose' : 'draw';
+  const tolerance = Math.abs(p.vy) * dt + 0.02;
+  for (let i = firstNear(objs, p.x); i < objs.length; i++) {
+    const o = objs[i];
+    if (o.x > p.x + 2) break;
+    if (o.t === 'block') {
+      // Block hitbox is the full tile; the player is a bit narrower for fairness.
+      if (!overlap(p.x + 0.05, p.x + 0.95, p.y, p.y + 1, o.x, o.x + 1, o.y, o.y + 1)) continue;
+      const top = o.y + 1;
+      if (p.vy <= 0 && prevY >= top - tolerance) {
+        p.y = top; p.vy = 0; p.grounded = true;   // landed on top
+      } else {
+        p.dead = true;                             // hit a side or the bottom
+        return p;
+      }
+    } else if (o.t === 'spike') {
+      // A narrow hitbox inside the drawn triangle.
+      if (overlap(p.x + 0.1, p.x + 0.9, p.y + 0.1, p.y + 0.9, o.x + 0.35, o.x + 0.65, o.y, o.y + 0.55)) {
+        p.dead = true;
+        return p;
+      }
+    } else if (o.t === 'orb') {
+      if (held && o.id > p.lastOrb &&
+          overlap(p.x, p.x + 1, p.y, p.y + 1, o.x - 0.1, o.x + 1.1, o.y - 0.1, o.y + 1.1)) {
+        p.vy = ORB_VELOCITY; p.grounded = false; p.lastOrb = o.id;
+      }
+    } else if (o.t === 'coin') {
+      if (!o.taken && overlap(p.x, p.x + 1, p.y, p.y + 1, o.x + 0.15, o.x + 0.85, o.y + 0.15, o.y + 0.85)) {
+        o.taken = true;
+        p.coins++;
+      }
     }
   }
 
-  points.total = points.cards + points.war + points.streak + points.game;
-  state.score += points.total;
-
-  return { playerCard, cpuCard, wars, winner, potSize: pot.length, points };
+  // The cube spins in the air and settles flat on the ground.
+  if (p.grounded) p.rot = Math.round(p.rot / (Math.PI / 2)) * (Math.PI / 2);
+  else p.rot += 7 * dt;
+  return p;
 }
+
+/** Advances the whole game by one fixed step. */
+export function step(game, held) {
+  if (game.player.dead) return game;
+  stepPlayer(game.world.objs, game.player, held);
+  game.time += DT;
+  ensureTrack(game);
+  return game;
+}
+
+/** Whole tiles travelled ("meters"). */
+export function distanceOf(player) {
+  return Math.max(0, Math.floor(player.x));
+}
+
+/** Score = meters + 10 per coin. */
+export function scoreOf(player) {
+  return distanceOf(player) + player.coins * COIN_POINTS;
+}
+
+export { speedAt };
