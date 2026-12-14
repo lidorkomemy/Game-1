@@ -1,14 +1,25 @@
 {
-  "hosting": {
-    "public": "public",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
-    "headers": [
-      {
-        "source": "**/*.@(js|css)",
-        "headers": [{ "key": "Cache-Control", "value": "max-age=300" }]
-      }
-    ]
-  },
+  "hosting": [
+    {
+      "site": "neon-run-game",
+      "public": "public",
+      "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "headers": [
+        {
+          "source": "**/*.@(js|css)",
+          "headers": [{ "key": "Cache-Control", "value": "max-age=300" }]
+        }
+      ]
+    },
+    {
+      "site": "card-game-war-4cd15",
+      "public": "public",
+      "ignore": ["**"],
+      "redirects": [
+        { "source": "**", "destination": "https://neon-run-game.web.app", "type": 302 }
+      ]
+    }
+  ],
   "firestore": {
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
