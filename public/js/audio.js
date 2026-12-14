@@ -44,12 +44,22 @@ function tone(freq, endFreq, dur, type = 'square', vol = 0.15, when = 0) {
   osc.stop(t + dur + 0.02);
 }
 
+const noiseBuffers = new Map(); // made once per length, then reused
+
+function noiseBuffer(dur) {
+  if (!noiseBuffers.has(dur)) {
+    const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+    noiseBuffers.set(dur, buf);
+  }
+  return noiseBuffers.get(dur);
+}
+
 function noise(dur, vol, when = 0, highpass = 0) {
   if (!ctx || muted) return;
   const t = ctx.currentTime + when;
-  const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+  const buf = noiseBuffer(dur);
   const src = ctx.createBufferSource();
   src.buffer = buf;
   const gain = ctx.createGain();

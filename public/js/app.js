@@ -57,7 +57,7 @@ function startGame() {
 }
 
 function frame(now) {
-  if (ui.currentScreen() !== 'game') { loopOn = false; return; }
+  if (!gameScreen.classList.contains('active')) { loopOn = false; return; }
   const dt = Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
   if (running && !paused && !deadAt) {
